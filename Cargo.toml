@@ -1,0 +1,44 @@
+[package]
+name = "herald"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+authors = ["Gopal Gautam"]
+description = "A fast, self-hosted push notification server with WebSocket & SSE streaming, a CLI and a built-in web UI."
+license = "MIT"
+repository = "https://github.com/gopal-gautam/herald"
+readme = "README.md"
+keywords = ["notifications", "push", "websocket", "sse", "self-hosted"]
+categories = ["web-programming::http-server", "command-line-utilities"]
+exclude = [".github/*", "docs/*"]
+
+[dependencies]
+anyhow = "1"
+argon2 = "0.5"
+password-hash = { version = "0.5", features = ["getrandom"] }
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+clap = { version = "4", features = ["derive", "env"] }
+futures = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_urlencoded = "0.7"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "chrono", "migrate", "macros"] }
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+tokio-tungstenite = "0.26"
+tower = { version = "0.5", features = ["util"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Herald</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1c2330; --muted: #677284; --border: #e3e6eb;
+    --accent: #3b5bdb; --accent-text: #ffffff; --danger: #c92a2a; --high: #e8590c; --mid: #f59f00; --low: #868e96;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151b; --panel: #1b1f27; --text: #e6e9ef; --muted: #8b94a5; --border: #2a303b;
+      --accent: #5c7cfa; --danger: #ff6b6b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--border); background: var(--panel); border-radius: 6px; padding: 6px 12px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.danger { color: var(--danger); }
+  button.link { border: none; background: none; padding: 4px 6px; color: var(--muted); }
+  input, select { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; width: 100%; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 18px; margin: 0; }
+  header nav { display: flex; gap: 4px; flex: 1; }
+  header nav button { border: none; background: none; color: var(--muted); }
+  header nav button.active { color: var(--text); font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--low); display: inline-block; }
+  .dot.live { background: #2f9e44; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px; }
+  .layout { display: grid; grid-template-columns: 210px 1fr; gap: 20px; }
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
+  aside button { display: block; width: 100%; text-align: left; border: none; background: none; padding: 6px 10px; color: var(--muted); }
+  aside button.active { background: var(--panel); color: var(--text); font-weight: 600; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+  .toolbar input { flex: 1; }
+  .toolbar select { width: auto; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
+  .msg { border-left: 4px solid var(--low); }
+  .msg.p-mid { border-left-color: var(--mid); }
+  .msg.p-high { border-left-color: var(--high); }
+  .msg.fresh { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: none; } }
+  .msg-head { display: flex; justify-content: space-between; gap: 10px; }
+  .msg-title { font-weight: 600; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .msg-body { white-space: pre-wrap; word-break: break-word; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  code { background: var(--bg); padding: 2px 6px; border-radius: 4px; font-size: 13px; word-break: break-all; }
+  .login { max-width: 340px; margin: 12vh auto; }
+  .login h2 { margin-top: 0; }
+  .login input { margin-bottom: 10px; }
+  .error { color: var(--danger); min-height: 1.5em; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="login" class="login card hidden">
+  <h2>Herald</h2>
+  <form id="login-form">
+    <input id="login-user" placeholder="Username" autocomplete="username" required>
+    <input id="login-pass" type="password" placeholder="Password" autocomplete="current-password" required>
+    <div class="error" id="login-error"></div>
+    <button class="primary" style="width:100%">Sign in</button>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>Herald</h1>
+    <nav>
+      <button data-view="messages" class="active">Messages</button>
+      <button data-view="apps">Applications</button>
+      <button data-view="clients">Clients</button>
+    </nav>
+    <span class="dot" id="live-dot" title="Disconnected"></span>
+    <span class="meta" id="whoami"></span>
+    <button class="link" id="logout">Sign out</button>
+  </header>
+  <main>
+    <section id="view-messages" class="layout">
+      <aside id="app-filter"></aside>
+      <div>
+        <div class="toolbar">
+          <input id="search" placeholder="Search messages...">
+          <select id="min-priority">
+            <option value="">All priorities</option>
+            <option value="4">Priority 4+</option>
+            <option value="8">Priority 8+</option>
+          </select>
+          <button class="danger" id="clear">Delete all</button>
+        </div>
+        <div id="messages"></div>
+        <div style="text-align:center"><button id="more" class="hidden">Load older</button></div>
+      </div>
+    </section>
+
+    <section id="view-apps" class="hidden">
+      <div class="card">
+        <form id="app-form" class="row">
+          <input id="app-name" placeholder="New application name" required>
+          <input id="app-desc" placeholder="Description (optional)">
+          <button class="primary">Create</button>
+        </form>
+      </div>
+      <div class="card" id="token-box" style="display:none"></div>
+      <div class="card"><table><thead><tr><th>ID</th><th>Name</th><th>Priority</th><th>Last used</th><th></th></tr></thead><tbody id="apps-table"></tbody></table></div>
+    </section>
+
+    <section id="view-clients" class="hidden">
+      <div class="card"><table><thead><tr><th>ID</th><th>Name</th><th>Created</th><th>Last used</th><th></th></tr></thead><tbody id="clients-table"></tbody></table></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const state = { token: localStorage.getItem("herald.token"), clientId: Number(localStorage.getItem("herald.client")) || null, apps: [], appFilter: null, next: null, ws: null, lastId: 0, retry: 1000 };
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+function fmt(d) { return d ? new Date(d).toLocaleString() : "never"; }
+
+async function api(method, path, body, basic) {
+  const headers = { };
+  if (basic) headers.Authorization = "Basic " + btoa(basic);
+  else if (state.token) headers["X-Herald-Key"] = state.token;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (res.status === 401 && !basic) { logout(true); throw new Error("unauthorized"); }
+  if (!res.ok) { let e = {}; try { e = await res.json(); } catch {} throw new Error(e.error_description || res.statusText); }
+  return res.status === 204 ? null : res.json();
+}
+
+// ---------- auth ----------
+$("#login-form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("#login-error").textContent = "";
+  try {
+    const creds = $("#login-user").value + ":" + $("#login-pass").value;
+    const client = await api("POST", "/client", { name: "Web UI (" + navigator.platform + ")" }, creds);
+    state.token = client.token;
+    localStorage.setItem("herald.token", client.token);
+    state.clientId = client.id;
+    localStorage.setItem("herald.client", client.id);
+    start();
+  } catch (err) { $("#login-error").textContent = err.message; }
+};
+
+async function logout(expired) {
+  // Revoke the client this browser created so its token cannot be reused.
+  if (!expired && state.token && state.clientId) {
+    try { await api("DELETE", "/client/" + state.clientId); } catch {}
+  }
+  localStorage.removeItem("herald.token");
+  localStorage.removeItem("herald.client");
+  state.token = null;
+  if (state.ws) { state.ws.onclose = null; state.ws.close(); }
+  $("#app").classList.add("hidden");
+  $("#login").classList.remove("hidden");
+}
+$("#logout").onclick = () => logout(false);
+
+// ---------- navigation ----------
+document.querySelectorAll("header nav button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("header nav button").forEach((x) => x.classList.toggle("active", x === b));
+  for (const v of ["messages", "apps", "clients"]) $("#view-" + v).classList.toggle("hidden", v !== b.dataset.view);
+  if (b.dataset.view === "apps") loadApps();
+  if (b.dataset.view === "clients") loadClients();
+});
+
+// ---------- messages ----------
+function priorityClass(p) { return p >= 8 ? "p-high" : p >= 4 ? "p-mid" : ""; }
+function appName(id) { return state.apps.find((a) => a.id === id)?.name ?? "app #" + id; }
+
+function renderMessage(m, fresh) {
+  const el = document.createElement("div");
+  el.className = `card msg ${priorityClass(m.priority)} ${fresh ? "fresh" : ""}`;
+  el.dataset.id = m.id;
+  el.innerHTML = `<div class="msg-head"><div><div class="msg-title">${esc(m.title)}</div>
+    <div class="meta">${esc(appName(m.app_id))} · priority ${m.priority} · ${fmt(m.date)}</div></div>
+    <button class="link" title="Delete">✕</button></div><div class="msg-body">${esc(m.message)}</div>`;
+  el.querySelector("button").onclick = async () => { await api("DELETE", "/message/" + m.id); el.remove(); emptyCheck(); };
+  return el;
+}
+
+function emptyCheck() {
+  const box = $("#messages");
+  const empty = box.querySelector(".empty");
+  if (!box.querySelector(".msg") && !empty) box.innerHTML = `<div class="empty">No messages yet</div>`;
+  if (box.querySelector(".msg") && empty) empty.remove();
+}
+
+function query(since) {
+  const p = new URLSearchParams({ limit: 50 });
+  if (since) p.set("since", since);
+  const q = $("#search").value.trim(); if (q) p.set("q", q);
+  const mp = $("#min-priority").value; if (mp) p.set("min_priority", mp);
+  return (state.appFilter ? `/application/${state.appFilter}/message?` : "/message?") + p;
+}
+
+async function loadMessages(more) {
+  const page = await api("GET", query(more ? state.next : null));
+  const box = $("#messages");
+  if (!more) box.innerHTML = "";
+  page.messages.forEach((m) => { box.appendChild(renderMessage(m)); state.lastId = Math.max(state.lastId, m.id); });
+  state.next = page.paging.next;
+  $("#more").classList.toggle("hidden", !state.next);
+  emptyCheck();
+}
+$("#more").onclick = () => loadMessages(true);
+let searchTimer;
+$("#search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadMessages(), 250); };
+$("#min-priority").onchange = () => loadMessages();
+$("#clear").onclick = async () => {
+  if (!confirm(state.appFilter ? "Delete all messages of this application?" : "Delete all messages?")) return;
+  await api("DELETE", state.appFilter ? `/application/${state.appFilter}/message` : "/message");
+  loadMessages();
+};
+
+function matchesView(m) {
+  if (state.appFilter && m.app_id !== state.appFilter) return false;
+  const mp = Number($("#min-priority").value || 0); if (m.priority < mp) return false;
+  const q = $("#search").value.trim().toLowerCase();
+  return !q || m.title.toLowerCase().includes(q) || m.message.toLowerCase().includes(q);
+}
+
+function connect() {
+  if (!state.token) return;
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const p = new URLSearchParams({ token: state.token });
+  if (state.lastId) p.set("after", state.lastId);
+  const ws = new WebSocket(`${proto}://${location.host}/stream?${p}`);
+  state.ws = ws;
+  ws.onopen = () => { $("#live-dot").classList.add("live"); $("#live-dot").title = "Live"; state.retry = 1000; };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    state.lastId = Math.max(state.lastId, m.id);
+    if (matchesView(m)) { $("#messages").prepend(renderMessage(m, true)); emptyCheck(); }
+    if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification(m.title, { body: m.message });
+  };
+  ws.onclose = () => {
+    $("#live-dot").classList.remove("live"); $("#live-dot").title = "Reconnecting...";
+    setTimeout(connect, state.retry); state.retry = Math.min(state.retry * 2, 30000);
+  };
+}
+
+// ---------- applications ----------
+function renderAppFilter() {
+  const aside = $("#app-filter");
+  const btn = (id, label) => `<button data-id="${id ?? ""}" class="${state.appFilter === id ? "active" : ""}">${esc(label)}</button>`;
+  aside.innerHTML = btn(null, "All messages") + state.apps.map((a) => btn(a.id, a.name)).join("");
+  aside.querySelectorAll("button").forEach((b) => b.onclick = () => {
+    state.appFilter = b.dataset.id ? Number(b.dataset.id) : null; renderAppFilter(); loadMessages();
+  });
+}
+
+function showToken(app) {
+  const box = $("#token-box");
+  box.style.display = "block";
+  box.innerHTML = `<b>Token for “${esc(app.name)}”</b> (shown only once):<br><code>${esc(app.token)}</code>
+    <div class="meta" style="margin-top:6px">curl -H "X-Herald-Key: ${esc(app.token)}" -d "Hello" ${esc(location.origin)}/message</div>`;
+}
+
+async function loadApps() {
+  state.apps = await api("GET", "/application");
+  renderAppFilter();
+  $("#apps-table").innerHTML = state.apps.map((a) => `<tr><td>${a.id}</td><td>${esc(a.name)}<div class="meta">${esc(a.description)}</div></td>
+    <td>${a.default_priority}</td><td>${fmt(a.last_used)}</td>
+    <td class="row"><button class="link" data-rotate="${a.id}">New token</button><button class="link danger" data-del="${a.id}">Delete</button></td></tr>`).join("")
+    || `<tr><td colspan="5" class="empty">No applications yet</td></tr>`;
+  document.querySelectorAll("[data-rotate]").forEach((b) => b.onclick = async () => {
+    if (confirm("Generate a new token? The old one stops working immediately.")) showToken(await api("POST", `/application/${b.dataset.rotate}/token`));
+  });
+  document.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+    if (confirm("Delete this application and all of its messages?")) { await api("DELETE", "/application/" + b.dataset.del); loadApps(); }
+  });
+}
+
+$("#app-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const app = await api("POST", "/application", { name: $("#app-name").value, description: $("#app-desc").value });
+  $("#app-name").value = ""; $("#app-desc").value = "";
+  showToken(app); loadApps();
+};
+
+// ---------- clients ----------
+async function loadClients() {
+  const clients = await api("GET", "/client");
+  $("#clients-table").innerHTML = clients.map((c) => `<tr><td>${c.id}</td><td>${esc(c.name)}</td><td>${fmt(c.created_at)}</td>
+    <td>${fmt(c.last_used)}</td><td><button class="link danger" data-cdel="${c.id}">Revoke</button></td></tr>`).join("");
+  document.querySelectorAll("[data-cdel]").forEach((b) => b.onclick = async () => {
+    if (confirm("Revoke this client? Its open streams are closed immediately.")) { await api("DELETE", "/client/" + b.dataset.cdel); loadClients(); }
+  });
+}
+
+// ---------- boot ----------
+async function start() {
+  if (!state.token) { $("#login").classList.remove("hidden"); return; }
+  try {
+    const user = await api("GET", "/current/user");
+    $("#whoami").textContent = user.name + (user.admin ? " (admin)" : "");
+  } catch { return; }
+  $("#login").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  await loadApps();
+  await loadMessages();
+  connect();
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+}
+start();
+</script>
+</body>
+</html>

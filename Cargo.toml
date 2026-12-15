@@ -14,7 +14,7 @@ exclude = [".github/*", "docs/*"]
 
 [dependencies]
 anyhow = "1"
-argon2 = "0.5"
+argon2 = "0.6"
 password-hash = { version = "0.5", features = ["getrandom"] }
 axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"

@@ -11,6 +11,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Pinned to the MSRV on purpose; `@stable` needs no updates.
+      - dependency-name: dtolnay/rust-toolchain
   - package-ecosystem: docker
     directory: /
     schedule:
